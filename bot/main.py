@@ -1,7 +1,8 @@
 import logging
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, filters
 from bot.config import TELEGRAM_BOT_TOKEN
-from bot.handlers import start, clear, show_id, handle_message
+from telegram import BotCommand
+from bot.handlers import start, help_cmd, tools, clear, show_id, think, nothink, mode, handle_message
 from bot import db
 
 logging.basicConfig(
@@ -12,9 +13,22 @@ logger = logging.getLogger(__name__)
 
 
 async def post_init(application):
-    """Initialize DB pool after bot starts."""
+    """Initialize DB pool and register bot commands."""
     await db.get_pool()
     logger.info("DB pool inicializado")
+
+    # Registrar comandos en el menú de Telegram (reemplaza cualquier lista anterior)
+    await application.bot.set_my_commands([
+        BotCommand("start", "Iniciar bot"),
+        BotCommand("help", "Mostrar comandos disponibles"),
+        BotCommand("think", "Activar modo thinking"),
+        BotCommand("nothink", "Modo normal (respuesta directa)"),
+        BotCommand("mode", "Ver modo actual"),
+        BotCommand("clear", "Limpiar historial de conversacion"),
+        BotCommand("tools", "Ver herramientas MCP disponibles"),
+        BotCommand("id", "Ver tu chat ID"),
+    ])
+    logger.info("Comandos del bot registrados")
 
 
 async def post_shutdown(application):
@@ -33,6 +47,11 @@ def main():
     )
 
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("help", help_cmd))
+    app.add_handler(CommandHandler("tools", tools))
+    app.add_handler(CommandHandler("think", think))
+    app.add_handler(CommandHandler("nothink", nothink))
+    app.add_handler(CommandHandler("mode", mode))
     app.add_handler(CommandHandler("clear", clear))
     app.add_handler(CommandHandler("id", show_id))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))

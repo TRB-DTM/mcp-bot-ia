@@ -2,7 +2,7 @@
   "mcpServers": {
     "linux-tools": {
       "command": "/home/travieso/0.1Proyectos-Pro/mcp-bot-ia/venv/bin/python3",
-      "args": ["-m", "mcp.server"],
+      "args": ["-m", "mcp_tools.server"],
       "env": {
         "PYTHONPATH": "/home/travieso/0.1Proyectos-Pro/mcp-bot-ia"
       }

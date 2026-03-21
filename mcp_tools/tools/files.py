@@ -3,7 +3,7 @@ import stat
 from datetime import datetime
 from pathlib import Path
 
-from mcp.security import validate_file_path, CommandDeniedError
+from mcp_tools.security import validate_file_path, CommandDeniedError
 
 MAX_OUTPUT = 3000
 

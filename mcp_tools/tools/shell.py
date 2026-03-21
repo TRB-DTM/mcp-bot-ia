@@ -1,5 +1,5 @@
 import subprocess
-from mcp.security import validate_command, CommandDeniedError
+from mcp_tools.security import validate_command, CommandDeniedError
 
 MAX_OUTPUT = 3000
 
