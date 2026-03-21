@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -m venv venv)",
+      "Bash(./venv/bin/pip install:*)",
+      "Bash(chmod +x /home/travieso/0.1Proyectos-Pro/mcp-bot-ia/ia/pull-model.sh /home/travieso/0.1Proyectos-Pro/mcp-bot-ia/bridge/start.sh /home/travieso/0.1Proyectos-Pro/mcp-bot-ia/scripts/start-all.sh /home/travieso/0.1Proyectos-Pro/mcp-bot-ia/scripts/stop-all.sh)",
+      "Bash(git init:*)",
+      "Bash(git add:*)"
+    ]
+  }
+}
