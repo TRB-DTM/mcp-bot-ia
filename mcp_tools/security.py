@@ -55,8 +55,7 @@ BLOCKED_PATTERNS = [
 ]
 
 ALLOWED_WRITE_DIRS = [
-    Path("/home/travieso/0.1Proyectos-Pro"),
-    Path("/home/travieso/tmp"),
+    Path("/home/travieso"),
     Path("/tmp/mcp-bot"),
 ]
 

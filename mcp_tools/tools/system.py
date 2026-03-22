@@ -5,31 +5,96 @@ import psutil
 def register(mcp):
     @mcp.tool()
     def system_info() -> str:
-        """Get system overview: CPU, RAM, disk, GPU usage."""
+        """Get full system status: CPU, RAM, disk, GPU, temperature, battery.
+        Use this when the user asks for PC status, resource usage, temperature, battery, etc."""
+        import subprocess
+
         cpu_percent = psutil.cpu_percent(interval=1)
+        cpu_freq = psutil.cpu_freq()
         mem = psutil.virtual_memory()
+        swap = psutil.swap_memory()
         disk = psutil.disk_usage("/")
+        disk_home = None
+        try:
+            disk_home = psutil.disk_usage("/home")
+        except Exception:
+            pass
 
         lines = [
+            "== Sistema ==",
             f"OS: {platform.system()} {platform.release()}",
-            f"CPU: {psutil.cpu_count()} cores, {cpu_percent}% uso",
-            f"RAM: {mem.used // (1024**3)}GB / {mem.total // (1024**3)}GB ({mem.percent}%)",
-            f"Disco /: {disk.used // (1024**3)}GB / {disk.total // (1024**3)}GB ({disk.percent}%)",
             f"Uptime: {_format_uptime()}",
+            "",
+            "== CPU ==",
+            f"Cores: {psutil.cpu_count(logical=False)} fisicos, {psutil.cpu_count()} logicos",
+            f"Uso: {cpu_percent}%",
         ]
+        if cpu_freq:
+            lines.append(f"Frecuencia: {cpu_freq.current:.0f} MHz")
 
+        lines += [
+            "",
+            "== Memoria ==",
+            f"RAM: {mem.used // (1024**2)}MB / {mem.total // (1024**2)}MB ({mem.percent}%)",
+            f"Swap: {swap.used // (1024**2)}MB / {swap.total // (1024**2)}MB ({swap.percent}%)",
+            "",
+            "== Disco ==",
+            f"/: {disk.used // (1024**3)}GB / {disk.total // (1024**3)}GB ({disk.percent}%)",
+        ]
+        if disk_home:
+            lines.append(f"/home: {disk_home.used // (1024**3)}GB / {disk_home.total // (1024**3)}GB ({disk_home.percent}%)")
+
+        # Temperatura
+        temps = psutil.sensors_temperatures()
+        if temps:
+            lines.append("")
+            lines.append("== Temperatura ==")
+            for chip, entries in temps.items():
+                for entry in entries:
+                    if entry.current > 0:
+                        label = entry.label or chip
+                        lines.append(f"{label}: {entry.current:.0f}°C")
+        else:
+            try:
+                sensors = subprocess.run(["sensors"], capture_output=True, text=True, timeout=5)
+                if sensors.returncode == 0:
+                    lines.append("")
+                    lines.append("== Temperatura ==")
+                    for line in sensors.stdout.splitlines():
+                        if "°C" in line and ":" in line:
+                            lines.append(f"  {line.strip()}")
+            except Exception:
+                pass
+
+        # Batería
+        battery = psutil.sensors_battery()
+        if battery:
+            lines.append("")
+            lines.append("== Bateria ==")
+            status = "Cargando" if battery.power_plugged else "Descargando"
+            lines.append(f"Nivel: {battery.percent:.0f}%")
+            lines.append(f"Estado: {status}")
+            if battery.secsleft > 0 and not battery.power_plugged:
+                mins = battery.secsleft // 60
+                lines.append(f"Tiempo restante: {mins // 60}h {mins % 60}m")
+
+        # GPU
         try:
-            import subprocess
             gpu = subprocess.run(
-                ["nvidia-smi", "--query-gpu=name,utilization.gpu,memory.used,memory.total",
+                ["nvidia-smi", "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
                  "--format=csv,noheader,nounits"],
                 capture_output=True, text=True, timeout=5
             )
             if gpu.returncode == 0:
-                parts = gpu.stdout.strip().split(", ")
-                lines.append(f"GPU: {parts[0]}, {parts[1]}% uso, {parts[2]}MB / {parts[3]}MB VRAM")
+                parts = [p.strip() for p in gpu.stdout.strip().split(",")]
+                lines.append("")
+                lines.append("== GPU ==")
+                lines.append(f"Modelo: {parts[0]}")
+                lines.append(f"Uso: {parts[1]}%")
+                lines.append(f"VRAM: {parts[2]}MB / {parts[3]}MB")
+                lines.append(f"Temp: {parts[4]}°C")
         except Exception:
-            lines.append("GPU: no disponible")
+            pass
 
         return "\n".join(lines)
 

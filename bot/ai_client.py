@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+from pathlib import Path
 import httpx
 from bot.config import OLLAMA_URL, OLLAMA_MODEL, DEFAULT_THINKING_MODE
 from bot import db
@@ -12,12 +13,17 @@ from mcp.server.fastmcp import FastMCP
 
 _mcp = FastMCP("linux-tools")
 
-from mcp_tools.tools import shell, files, process, system, screenshot
+from mcp_tools.tools import shell, files, process, system, screenshot, apps, claude, web, browser, github
 shell.register(_mcp)
 files.register(_mcp)
 process.register(_mcp)
 system.register(_mcp)
 screenshot.register(_mcp)
+apps.register(_mcp)
+claude.register(_mcp)
+web.register(_mcp)
+browser.register(_mcp)
+github.register(_mcp)
 
 
 def _build_ollama_tools() -> list[dict]:
@@ -68,6 +74,35 @@ logger.info(f"Tools registradas para Ollama: {[t['function']['name'] for t in OL
 
 MAX_TOOL_ROUNDS = 5
 
+PROJECTS_DIR = Path("/home/travieso/0.1Proyectos-Pro")
+HOME_DIR = "/home/travieso"
+
+
+def _build_system_prompt(chat_id: int) -> str:
+    """Construir system prompt con contexto del sistema y proyectos disponibles."""
+    # Listar proyectos disponibles
+    projects = []
+    if PROJECTS_DIR.is_dir():
+        for d in sorted(PROJECTS_DIR.iterdir()):
+            if d.is_dir() and not d.name.startswith("."):
+                projects.append(f"  - {d.name} -> {d}")
+
+    projects_list = "\n".join(projects) if projects else "  (sin proyectos)"
+
+    return (
+        f"Eres un asistente que controla el sistema Linux del usuario.\n"
+        f"El chat_id del usuario es {chat_id}. "
+        "Cuando uses take_screenshot, pasa este chat_id como parametro.\n\n"
+        "REGLAS:\n"
+        "- Ejecuta las herramientas directamente sin preguntar.\n"
+        "- Cuando el usuario mencione un proyecto por nombre parcial, busca la coincidencia en la lista de abajo.\n"
+        "- Si dice 'abre cursor en indrox', usa la ruta completa del proyecto Indrox.\n"
+        "- Si dice 'preguntale a claude sobre panal', usa la ruta de Panal como project_dir.\n\n"
+        f"HOME del usuario: {HOME_DIR}\n"
+        f"Directorio de proyectos: {PROJECTS_DIR}\n\n"
+        f"Proyectos disponibles:\n{projects_list}"
+    )
+
 
 class AIClient:
     def __init__(self):
@@ -87,16 +122,10 @@ class AIClient:
 
         history = await db.get_history(chat_id, limit=20)
 
-        # System prompt con chat_id para screenshots
+        # System prompt con contexto del sistema
         system_msg = {
             "role": "system",
-            "content": (
-                f"Eres un asistente que controla un sistema Linux. "
-                f"El chat_id del usuario es {chat_id}. "
-                "Cuando uses take_screenshot o take_window_screenshot, "
-                "pasa este chat_id como parametro. "
-                "Ejecuta las herramientas directamente sin preguntar."
-            ),
+            "content": _build_system_prompt(chat_id),
         }
         messages = [system_msg] + history
 
