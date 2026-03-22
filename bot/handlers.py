@@ -7,6 +7,7 @@ from telegram import Update
 from telegram.ext import ContextTypes
 from bot.config import ALLOWED_CHAT_IDS, OLLAMA_URL
 from bot.ai_client import AIClient
+from bot_claude.handlers import get_backend, claude_handle_message
 
 logger = logging.getLogger(__name__)
 ai = AIClient()
@@ -139,6 +140,11 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     text = update.message.text
     if not text:
+        return
+
+    # Backend switching: Claude Code o Ollama
+    if get_backend(chat_id) == "claude":
+        await claude_handle_message(update, context)
         return
 
     typing_task = asyncio.create_task(_keep_typing(update.effective_chat))
